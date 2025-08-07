@@ -1,0 +1,47 @@
+version: '3.8'
+
+services:
+  web:
+    image: tiangolo/uvicorn-gunicorn-fastapi:python3.9
+    container_name: restaurant_menu_web
+    restart: always
+    ports:
+      - "80:80"
+    volumes:
+      - ./app:/app
+    environment:
+      - REDIS_URL=redis://redis:6379/0
+    depends_on:
+      - redis
+      - celery_worker
+
+  redis:
+    image: redis:alpine
+    container_name: restaurant_menu_redis
+    restart: always
+
+  celery_worker:
+    image: tiangolo/uvicorn-gunicorn-fastapi:python3.9
+    container_name: restaurant_menu_celery_worker
+    restart: always
+    command: celery -A app.celery_app worker --loglevel=info
+    volumes:
+      - ./app:/app
+    environment:
+      - REDIS_URL=redis://redis:6379/0
+    depends_on:
+      - redis
+
+  flower:
+    image: mher/flower
+    container_name: restaurant_menu_flower
+    restart: always
+    ports:
+      - "5555:5555"
+    command: flower --broker=redis://redis:6379/0
+    depends_on:
+      - redis
+
+networks:
+  default:
+    driver: bridge
